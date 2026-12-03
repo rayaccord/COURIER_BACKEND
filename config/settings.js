@@ -14,6 +14,9 @@ const settings = {
   assignmentTimeoutSeconds:
     number("ASSIGNMENT_TIMEOUT_SECONDS", 60),
 
+  adminAssignmentTimeoutSeconds:
+    number("ADMIN_ASSIGNMENT_TIMEOUT_SECONDS", 300),
+
   locationStaleSeconds:
     number("LOCATION_STALE_SECONDS", 120),
 

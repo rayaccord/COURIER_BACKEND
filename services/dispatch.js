@@ -66,6 +66,9 @@ export const timeoutFor = (platform) =>
   platform?.assignmentTimeoutSeconds ||
   settings.assignmentTimeoutSeconds;
 
+export const adminTimeoutFor = () =>
+  settings.adminAssignmentTimeoutSeconds;
+
 export const radiusFor = (platform, requested) => {
   const radius =
     Number(requested) ||
@@ -545,7 +548,7 @@ export const assignCourier = async ({
   }
 
   const expiresAt = new Date(
-    Date.now() + timeoutFor(platform) * 1000
+    Date.now() + adminTimeoutFor() * 1000
   );
 
   const assignment = await Assignment.create({
