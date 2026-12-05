@@ -121,6 +121,15 @@ referralTotalEarned: {
       type: Date,
     },
 
+    termsVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    termsAcceptedAt: {
+      type: Date,
+    },
+
     agreementStatus: {
       type: String,
       enum: ["none", "waiting_upload", "submitted", "approved", "needs_correction"],

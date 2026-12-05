@@ -10,6 +10,7 @@ import {
 import { courierCampaigns } from "../controllers/campaignController.js";
 import { myAgreement, myAgreementPage, submitAgreement } from "../controllers/agreementController.js";
 import { pageUpload } from "../services/agreement.js";
+import { acceptTerms, myTerms } from "../controllers/termsController.js";
 
 const router =
   express.Router();
@@ -47,5 +48,7 @@ router.post(
 router.get("/agreement", authMiddleware, myAgreement);
 router.post("/agreement", authMiddleware, pageUpload.array("pages", 5), submitAgreement);
 router.get("/agreement/pages/:page", authMiddleware, myAgreementPage);
+router.get("/terms", authMiddleware, myTerms);
+router.post("/terms/accept", authMiddleware, acceptTerms);
 
 export default router;

@@ -8,6 +8,7 @@ import { cashRequired, isCashOrder } from "../services/cash.js";
 import fs from "fs";
 import { ARRIVAL_KIND, ARRIVAL_STEPS, arrivalNote, isManual, reportedPoint } from "../services/arrival.js";
 import { saveCourierLocation } from "../services/courierLocation.js";
+import { TERMS_MESSAGE, termsDone } from "../services/terms.js";
 import { weekEarnings } from "../services/earnings.js";
 import {
   ACTIVE_STATUSES,
@@ -90,6 +91,12 @@ export const getPendingOrders = async (req, res) => {
 export const acceptOrder =
   async (req, res) => {
     try {
+      const me = await Courier.findById(req.user.id).select("termsVersion");
+
+      if (me && !(await termsDone(me))) {
+        return res.status(403).json({ message: TERMS_MESSAGE, code: "terms_required" });
+      }
+
       const order =
         await Order.findById(
           req.params.id

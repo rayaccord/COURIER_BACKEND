@@ -7,6 +7,7 @@ import { isCoordinate } from "../services/geo.js";
 import Courier from "../models/Courier.js";
 import { closeCourier, courierIsBusy } from "../services/closeCourier.js";
 import { AGREEMENT_MESSAGES, agreementDone } from "../services/agreement.js";
+import { TERMS_MESSAGE, termsDone } from "../services/terms.js";
 import { getMessaging } from "firebase-admin/messaging";
 
 /* GET PROFILE */
@@ -206,6 +207,10 @@ const APPROVAL_MESSAGES = {
             APPROVAL_MESSAGES.pending,
           approval: courier.approval,
         });
+      }
+
+      if (online && !(await termsDone(courier))) {
+        return res.status(403).json({ message: TERMS_MESSAGE, code: "terms_required" });
       }
 
       if (online && !agreementDone(courier)) {
