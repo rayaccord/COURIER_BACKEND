@@ -313,7 +313,7 @@ export const updateOrderStatus =
       const order =
         await Order.findById(
           req.params.id
-        ).select("+deliveryCode");
+        ).select("+deliveryCode +deliveryCodeLastWrong");
 
       if (!order) {
         return res.status(404).json({
@@ -409,6 +409,16 @@ export const updateOrderStatus =
 
           const place = PICKUP_CHECK.includes(requested) ? "pickup" : "customer address";
 
+          if (PICKUP_CHECK.includes(requested) && distance > allowed && distance > settings.pickupPhotoMaxMeters) {
+            const away = distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${Math.round(distance)} m`;
+
+            return res.status(400).json({
+              message: `Your GPS shows you about ${away} from the restaurant or shop. Go to the pickup address to confirm the pickup.`,
+              code: "too_far_from_pickup",
+              distance: Math.round(distance),
+            });
+          }
+
           if (distance <= allowed) {
             if (ARRIVAL_STEPS.includes(requested)) {
               arrival = { method: "gps", lat: courierPoint.lat, lng: courierPoint.lng, accuracy: reported?.accuracy || 0, distance, at: new Date() };
@@ -446,10 +456,24 @@ export const updateOrderStatus =
         const code = String(req.body?.deliveryCode ?? req.body?.delivery_code ?? "").trim();
 
         if (order.deliveryCodeAttempts >= settings.deliveryCodeTries) {
-          return res.status(429).json({
-            message: "Too many wrong delivery codes. Please call Hooks support.",
-            code: "delivery_code_locked",
-          });
+          const waitMs = order.deliveryCodeLockedUntil ? new Date(order.deliveryCodeLockedUntil).getTime() - Date.now() : 0;
+
+          if (waitMs > 0) {
+            const minutes = Math.max(1, Math.ceil(waitMs / 60000));
+
+            return res.status(429).json({
+              message: `Too many wrong delivery codes. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"} or call Hooks support.`,
+              code: "delivery_code_locked",
+            });
+          }
+
+          await Order.updateOne(
+            { _id: order._id },
+            { $set: { deliveryCodeAttempts: 0, deliveryCodeLastWrong: "", deliveryCodeLockedUntil: null } }
+          );
+
+          order.deliveryCodeAttempts = 0;
+          order.deliveryCodeLastWrong = "";
         }
 
         if (!code && settings.deliveryCodeRequired) {
@@ -460,7 +484,18 @@ export const updateOrderStatus =
         }
 
         if (code && code !== order.deliveryCode) {
-          await Order.updateOne({ _id: order._id }, { $inc: { deliveryCodeAttempts: 1 } });
+          const counted = await Order.findOneAndUpdate(
+            { _id: order._id, deliveryCodeLastWrong: { $ne: code } },
+            { $inc: { deliveryCodeAttempts: 1 }, $set: { deliveryCodeLastWrong: code } },
+            { returnDocument: "after" }
+          );
+
+          if (counted && counted.deliveryCodeAttempts >= settings.deliveryCodeTries) {
+            await Order.updateOne(
+              { _id: order._id },
+              { $set: { deliveryCodeLockedUntil: new Date(Date.now() + settings.deliveryCodeLockSeconds * 1000) } }
+            );
+          }
 
           return res.status(400).json({
             message: "The delivery code is wrong. Ask the customer again.",

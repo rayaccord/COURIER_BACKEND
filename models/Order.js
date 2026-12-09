@@ -218,6 +218,17 @@ deliveryCodeAttempts: {
   default: 0,
 },
 
+deliveryCodeLastWrong: {
+  type: String,
+  default: "",
+  select: false,
+},
+
+deliveryCodeLockedUntil: {
+  type: Date,
+  default: null,
+},
+
 cash: {
   amount: Number,
   collectedAt: Date,

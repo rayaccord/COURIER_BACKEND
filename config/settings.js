@@ -49,6 +49,12 @@ const settings = {
 
   deliveryCodeTries:
     number("DELIVERY_CODE_TRIES", 5),
+
+  deliveryCodeLockSeconds:
+    number("DELIVERY_CODE_LOCK_SECONDS", 300),
+
+  pickupPhotoMaxMeters:
+    number("PICKUP_PHOTO_MAX_METERS", 500),
 };
 
 export default settings;
