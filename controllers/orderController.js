@@ -296,6 +296,89 @@ const creditCourier = async (order) => {
 
 const PICKUP_CHECK = ["arrived_pickup", "picked_up"];
 
+const CODE_RULES = {
+  delivery: {
+    field: "deliveryCode",
+    attempts: "deliveryCodeAttempts",
+    lastWrong: "deliveryCodeLastWrong",
+    lockedUntil: "deliveryCodeLockedUntil",
+    keys: ["deliveryCode", "delivery_code"],
+    required: () => settings.deliveryCodeRequired,
+    name: "delivery",
+    person: "customer",
+  },
+  pickup: {
+    field: "pickupCode",
+    attempts: "pickupCodeAttempts",
+    lastWrong: "pickupCodeLastWrong",
+    lockedUntil: "pickupCodeLockedUntil",
+    keys: ["pickupCode", "pickup_code"],
+    required: () => settings.pickupCodeRequired,
+    name: "pickup",
+    person: "vendor",
+  },
+};
+
+const checkCode = async (order, body, rule) => {
+  const code = String(rule.keys.map((key) => body?.[key]).find((value) => value !== undefined && value !== null) ?? "").trim();
+
+  if ((order[rule.attempts] || 0) >= settings.deliveryCodeTries) {
+    const waitMs = order[rule.lockedUntil] ? new Date(order[rule.lockedUntil]).getTime() - Date.now() : 0;
+
+    if (waitMs > 0) {
+      const minutes = Math.max(1, Math.ceil(waitMs / 60000));
+
+      return {
+        status: 429,
+        body: {
+          message: `Too many wrong ${rule.name} codes. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"} or call Hooks support.`,
+          code: `${rule.name}_code_locked`,
+        },
+      };
+    }
+
+    await Order.updateOne({ _id: order._id }, { $set: { [rule.attempts]: 0, [rule.lastWrong]: "", [rule.lockedUntil]: null } });
+
+    order[rule.attempts] = 0;
+    order[rule.lastWrong] = "";
+  }
+
+  if (!code && rule.required()) {
+    return {
+      status: 400,
+      body: {
+        message: `Ask the ${rule.person} for the 4 digit ${rule.name} code.`,
+        code: `${rule.name}_code_required`,
+      },
+    };
+  }
+
+  if (code && code !== order[rule.field]) {
+    const counted = await Order.findOneAndUpdate(
+      { _id: order._id, [rule.lastWrong]: { $ne: code } },
+      { $inc: { [rule.attempts]: 1 }, $set: { [rule.lastWrong]: code } },
+      { returnDocument: "after" }
+    );
+
+    if (counted && counted[rule.attempts] >= settings.deliveryCodeTries) {
+      await Order.updateOne(
+        { _id: order._id },
+        { $set: { [rule.lockedUntil]: new Date(Date.now() + settings.deliveryCodeLockSeconds * 1000) } }
+      );
+    }
+
+    return {
+      status: 400,
+      body: {
+        message: `The ${rule.name} code is wrong. Ask the ${rule.person} again.`,
+        code: `${rule.name}_code_wrong`,
+      },
+    };
+  }
+
+  return null;
+};
+
 const DROPOFF_CHECK = ["arrived_delivery", "delivered"];
 
 export const updateOrderStatus =
@@ -313,7 +396,7 @@ export const updateOrderStatus =
       const order =
         await Order.findById(
           req.params.id
-        ).select("+deliveryCode +deliveryCodeLastWrong");
+        ).select("+deliveryCode +deliveryCodeLastWrong +pickupCode +pickupCodeLastWrong");
 
       if (!order) {
         return res.status(404).json({
@@ -452,55 +535,13 @@ export const updateOrderStatus =
         });
       }
 
-      if (requested === "delivered" && order.deliveryCode) {
-        const code = String(req.body?.deliveryCode ?? req.body?.delivery_code ?? "").trim();
+      const codeRule = requested === "delivered" ? CODE_RULES.delivery : requested === "picked_up" ? CODE_RULES.pickup : null;
 
-        if (order.deliveryCodeAttempts >= settings.deliveryCodeTries) {
-          const waitMs = order.deliveryCodeLockedUntil ? new Date(order.deliveryCodeLockedUntil).getTime() - Date.now() : 0;
+      if (codeRule && order[codeRule.field]) {
+        const refusal = await checkCode(order, req.body, codeRule);
 
-          if (waitMs > 0) {
-            const minutes = Math.max(1, Math.ceil(waitMs / 60000));
-
-            return res.status(429).json({
-              message: `Too many wrong delivery codes. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"} or call Hooks support.`,
-              code: "delivery_code_locked",
-            });
-          }
-
-          await Order.updateOne(
-            { _id: order._id },
-            { $set: { deliveryCodeAttempts: 0, deliveryCodeLastWrong: "", deliveryCodeLockedUntil: null } }
-          );
-
-          order.deliveryCodeAttempts = 0;
-          order.deliveryCodeLastWrong = "";
-        }
-
-        if (!code && settings.deliveryCodeRequired) {
-          return res.status(400).json({
-            message: "Ask the customer for the 4 digit delivery code.",
-            code: "delivery_code_required",
-          });
-        }
-
-        if (code && code !== order.deliveryCode) {
-          const counted = await Order.findOneAndUpdate(
-            { _id: order._id, deliveryCodeLastWrong: { $ne: code } },
-            { $inc: { deliveryCodeAttempts: 1 }, $set: { deliveryCodeLastWrong: code } },
-            { returnDocument: "after" }
-          );
-
-          if (counted && counted.deliveryCodeAttempts >= settings.deliveryCodeTries) {
-            await Order.updateOne(
-              { _id: order._id },
-              { $set: { deliveryCodeLockedUntil: new Date(Date.now() + settings.deliveryCodeLockSeconds * 1000) } }
-            );
-          }
-
-          return res.status(400).json({
-            message: "The delivery code is wrong. Ask the customer again.",
-            code: "delivery_code_wrong",
-          });
+        if (refusal) {
+          return res.status(refusal.status).json(refusal.body);
         }
       }
 

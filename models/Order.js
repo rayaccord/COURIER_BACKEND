@@ -229,6 +229,28 @@ deliveryCodeLockedUntil: {
   default: null,
 },
 
+pickupCode: {
+  type: String,
+  default: "",
+  select: false,
+},
+
+pickupCodeAttempts: {
+  type: Number,
+  default: 0,
+},
+
+pickupCodeLastWrong: {
+  type: String,
+  default: "",
+  select: false,
+},
+
+pickupCodeLockedUntil: {
+  type: Date,
+  default: null,
+},
+
 cash: {
   amount: Number,
   collectedAt: Date,

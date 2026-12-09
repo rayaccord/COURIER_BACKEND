@@ -195,6 +195,7 @@ export const buildDelivery = (platform, body) => {
     status: "pending",
     statusChangedAt: new Date(),
     deliveryCode: String(crypto.randomInt(1000, 10000)),
+    pickupCode: String(crypto.randomInt(1000, 10000)),
   };
 };
 

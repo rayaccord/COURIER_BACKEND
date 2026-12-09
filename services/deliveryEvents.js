@@ -155,6 +155,7 @@ export const serializeDelivery = (
     updated_at: iso(order.updatedAt),
     status_changed_at: iso(order.statusChangedAt),
     ...(order.deliveryCode ? { delivery_code: order.deliveryCode } : {}),
+    ...(order.pickupCode ? { pickup_code: order.pickupCode } : {}),
     cash: cashView(order),
   };
 };
