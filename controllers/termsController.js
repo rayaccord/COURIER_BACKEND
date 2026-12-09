@@ -1,6 +1,7 @@
 import Courier from "../models/Courier.js";
 import Terms from "../models/Terms.js";
 import { currentTerms, termsView } from "../services/terms.js";
+import { pushAllCouriers } from "../services/courierPush.js";
 
 export const myTerms = async (req, res) => {
   try {
@@ -63,5 +64,23 @@ export const saveTerms = async (req, res) => {
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 
-  res.json({ text: terms.text, version: terms.version, updated_at: terms.updatedAt });
+  const notified = await pushAllCouriers(
+    "Courier terms and conditions updated",
+    "Hooks changed the courier terms and conditions. Open the app to read and accept them.",
+    { screen: "terms" }
+  );
+
+  res.json({ text: terms.text, version: terms.version, updated_at: terms.updatedAt, notified });
+};
+
+export const notifyCouriers = async (req, res) => {
+  const title = String(req.body?.title || "").trim().slice(0, 100);
+  const body = String(req.body?.body || "").trim().slice(0, 300);
+  const data = req.body?.data && typeof req.body.data === "object" && !Array.isArray(req.body.data) ? req.body.data : {};
+
+  if (!title || !body) {
+    return res.status(400).json({ message: "Write a title and a message" });
+  }
+
+  res.json({ notified: await pushAllCouriers(title, body, data) });
 };

@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import Courier from "../models/Courier.js";
 import { AGREEMENT_DIR, TEMPLATE_FILE, agreementView } from "../services/agreement.js";
 import sendPushNotification from "../utils/sendPushNotification.js";
+import { pushAllCouriers } from "../services/courierPush.js";
 
 const removeUploaded = (files = []) => files.forEach((f) => fs.existsSync(f.path) && fs.unlinkSync(f.path));
 
@@ -78,13 +79,18 @@ export const agreementTemplate = (req, res) => {
   return res.sendFile(TEMPLATE_FILE);
 };
 
-export const saveAgreementTemplate = (req, res) => {
+export const saveAgreementTemplate = async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: "Choose the agreement PDF" });
   }
   fs.renameSync(req.file.path, TEMPLATE_FILE);
   const stat = fs.statSync(TEMPLATE_FILE);
-  return res.json({ template: true, size: stat.size, updated_at: stat.mtime });
+  const notified = await pushAllCouriers(
+    "Courier agreement letter updated",
+    "Hooks changed the courier agreement letter. Open the app to read it.",
+    { screen: "agreement" }
+  );
+  return res.json({ template: true, size: stat.size, updated_at: stat.mtime, notified });
 };
 
 export const agreementTemplateInfo = (req, res) => {

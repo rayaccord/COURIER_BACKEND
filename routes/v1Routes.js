@@ -22,7 +22,7 @@ import {
 } from "../controllers/platformController.js";
 import { agreementTemplateInfo, courierAgreementPage, decideAgreement, saveAgreementTemplate } from "../controllers/agreementController.js";
 import { templateUpload } from "../services/agreement.js";
-import { saveTerms, termsInfo } from "../controllers/termsController.js";
+import { notifyCouriers, saveTerms, termsInfo } from "../controllers/termsController.js";
 import { arrivalPhoto, cashProof } from "../controllers/cashController.js";
 
 const router = express.Router();
@@ -43,6 +43,7 @@ router.get("/couriers/nearby", getNearbyCouriers);
 router.put("/campaigns/:externalId", saveCampaign);
 router.delete("/campaigns/:externalId", deleteCampaign);
 router.get("/couriers", listCouriers);
+router.post("/couriers/notify", notifyCouriers);
 router.get("/couriers/:id", getCourier);
 router.get("/couriers/:id/documents/:kind", getCourierDocument);
 router.post("/couriers/:id/approval", setCourierApproval);
