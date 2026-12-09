@@ -262,22 +262,24 @@ const creditCourier = async (order) => {
   // courier can withdraw here, so nobody is paid twice.
   const paidByPlatform = platform?.payoutBy === "platform";
 
-  const balanceBefore = courier.wallet.available;
+  const after = await Courier.findOneAndUpdate(
+    { _id: courier._id },
+    {
+      $inc: {
+        [paidByPlatform ? "wallet.paidByPlatform" : "wallet.available"]: earning,
+        "wallet.today": earning,
+        "wallet.weekly": earning,
+        "wallet.monthly": earning,
+        "wallet.totalEarned": earning,
+        completedOrders: 1,
+      },
+    },
+    { returnDocument: "after" }
+  );
 
-  if (paidByPlatform) {
-    courier.wallet.paidByPlatform =
-      (courier.wallet.paidByPlatform || 0) + earning;
-  } else {
-    courier.wallet.available += earning;
-  }
+  const balanceBefore = after.wallet.available - (paidByPlatform ? 0 : earning);
 
-  courier.wallet.today += earning;
-  courier.wallet.weekly += earning;
-  courier.wallet.monthly += earning;
-  courier.wallet.totalEarned += earning;
-  courier.completedOrders += 1;
-
-  await courier.save();
+  courier.wallet = after.wallet;
 
   await Transaction.create({
     walletId: courier._id,
@@ -353,30 +355,55 @@ const checkCode = async (order, body, rule) => {
     };
   }
 
-  if (code && code !== order[rule.field]) {
-    const counted = await Order.findOneAndUpdate(
-      { _id: order._id, [rule.lastWrong]: { $ne: code } },
-      { $inc: { [rule.attempts]: 1 }, $set: { [rule.lastWrong]: code } },
-      { returnDocument: "after" }
-    );
+  const wrong = {
+    status: 400,
+    body: {
+      message: `The ${rule.name} code is wrong. Ask the ${rule.person} again.`,
+      code: `${rule.name}_code_wrong`,
+    },
+  };
 
-    if (counted && counted[rule.attempts] >= settings.deliveryCodeTries) {
-      await Order.updateOne(
-        { _id: order._id },
-        { $set: { [rule.lockedUntil]: new Date(Date.now() + settings.deliveryCodeLockSeconds * 1000) } }
-      );
-    }
+  if (!code) return null;
 
+  if (code === order[rule.lastWrong]) return wrong;
+
+  const lockUntil = new Date(Date.now() + settings.deliveryCodeLockSeconds * 1000);
+  const nextTry = { $add: [{ $ifNull: [`$${rule.attempts}`, 0] }, 1] };
+
+  const claimed = await Order.findOneAndUpdate(
+    { _id: order._id, [rule.attempts]: { $not: { $gte: settings.deliveryCodeTries } } },
+    [
+      {
+        $set: {
+          [rule.attempts]: nextTry,
+          [rule.lockedUntil]: { $cond: [{ $gte: [nextTry, settings.deliveryCodeTries] }, lockUntil, `$${rule.lockedUntil}`] },
+        },
+      },
+    ],
+    { returnDocument: "after", updatePipeline: true }
+  ).select(`+${rule.field}`);
+
+  if (!claimed) {
     return {
-      status: 400,
+      status: 429,
       body: {
-        message: `The ${rule.name} code is wrong. Ask the ${rule.person} again.`,
-        code: `${rule.name}_code_wrong`,
+        message: `Too many wrong ${rule.name} codes. Try again in ${Math.max(1, Math.ceil(settings.deliveryCodeLockSeconds / 60))} minutes or call Hooks support.`,
+        code: `${rule.name}_code_locked`,
       },
     };
   }
 
-  return null;
+  if (code === claimed[rule.field]) {
+    await Order.updateOne(
+      { _id: order._id },
+      { $inc: { [rule.attempts]: -1 }, ...(claimed[rule.attempts] >= settings.deliveryCodeTries ? { $set: { [rule.lockedUntil]: null } } : {}) }
+    );
+    return null;
+  }
+
+  await Order.updateOne({ _id: order._id }, { $set: { [rule.lastWrong]: code } });
+
+  return wrong;
 };
 
 const DROPOFF_CHECK = ["arrived_delivery", "delivered"];
@@ -435,7 +462,7 @@ export const updateOrderStatus =
       if (requested !== "failed" && order.status === requested) {
         return res.status(200).json({
           message: "Order updated",
-          order,
+          order: await Order.findById(order._id),
         });
       }
 

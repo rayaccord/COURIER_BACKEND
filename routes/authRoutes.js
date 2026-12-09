@@ -13,9 +13,13 @@ import {
 } from "../controllers/authController.js";
 import { googleComplete, googleLogin } from "../controllers/googleAuthController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
+import cleanUploads from "../middleware/cleanUploads.js";
+import textFields from "../middleware/textFields.js";
 import generateToken from "../utils/generateToken.js";
 
 const router = express.Router();
+
+router.use(textFields);
 
 const codeLimit = rateLimit({ max: 10, windowMs: 15 * 60 * 1000 });
 const emailLimit = rateLimit({ max: 5, windowMs: 15 * 60 * 1000 });
@@ -24,6 +28,7 @@ const emailLimit = rateLimit({ max: 5, windowMs: 15 * 60 * 1000 });
 router.post(
   "/register",
   emailLimit,
+  cleanUploads,
   upload.fields([
     {
       name: "governmentIdFront",
@@ -45,6 +50,8 @@ router.post("/google", googleLogin);
 
 router.post(
   "/google/complete",
+  emailLimit,
+  cleanUploads,
   upload.fields([
     { name: "governmentIdFront", maxCount: 1 },
     { name: "governmentIdBack", maxCount: 1 },

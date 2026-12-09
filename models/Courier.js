@@ -185,6 +185,11 @@ referralTotalEarned: {
       default: 0,
     },
 
+    resetPasswordWindowStart: {
+      type: Date,
+      default: null,
+    },
+
     rating: {
       type: Number,
       default: 5,
@@ -282,6 +287,15 @@ location: {
     timestamps: true,
   }
 );
+
+const PRIVATE_FIELDS = ["password", "resetPasswordCode", "resetPasswordCodeExpires", "resetPasswordAttempts", "resetPasswordWindowStart", "verificationCode"];
+
+courierSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    PRIVATE_FIELDS.forEach((key) => delete ret[key]);
+    return ret;
+  },
+});
 
 /* GEO INDEX */
 courierSchema.index({ location: "2dsphere" });

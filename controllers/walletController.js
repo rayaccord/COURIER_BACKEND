@@ -147,13 +147,19 @@ export const withdrawFunds = async (req, res) => {
       });
     }
 
-    if (withdrawalAmount > courier.wallet.available) {
+    const taken = await Courier.findOneAndUpdate(
+      { _id: courier._id, "wallet.available": { $gte: withdrawalAmount } },
+      { $inc: { "wallet.available": -withdrawalAmount, "wallet.pending": withdrawalAmount } },
+      { returnDocument: "before" }
+    );
+
+    if (!taken) {
       return res.status(400).json({
         message: "Insufficient balance",
       });
     }
 
-    const balanceBefore = courier.wallet.available;
+    const balanceBefore = taken.wallet.available;
 
     const withdrawal = await Withdrawal.create({
       courier: courier._id,
@@ -164,10 +170,8 @@ export const withdrawFunds = async (req, res) => {
       status: "pending",
     });
 
-    courier.wallet.available -= withdrawalAmount;
-    courier.wallet.pending += withdrawalAmount;
-
-    await courier.save();
+    courier.wallet.available = balanceBefore - withdrawalAmount;
+    courier.wallet.pending = (taken.wallet.pending || 0) + withdrawalAmount;
 
     await Transaction.create({
       walletId: courier._id,

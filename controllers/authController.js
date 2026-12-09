@@ -6,6 +6,7 @@ import generateCode from "../utils/generateCode.js";
 const MAX_CODE_TRIES = 5;
 
 const TOO_MANY_TRIES = "Too many wrong codes. Please ask for a new code.";
+const RESET_WINDOW_MS = 60 * 60 * 1000;
 
 const burnResetCode = async (courier) => {
   const updated = await Courier.findOneAndUpdate(
@@ -401,11 +402,20 @@ export const forgotPassword = async (req, res) => {
       });
     }
 
+    const windowStart = courier.resetPasswordWindowStart ? new Date(courier.resetPasswordWindowStart).getTime() : 0;
+
+    if (Date.now() - windowStart > RESET_WINDOW_MS) {
+      courier.resetPasswordAttempts = 0;
+      courier.resetPasswordWindowStart = new Date();
+    } else if ((courier.resetPasswordAttempts || 0) >= MAX_CODE_TRIES) {
+      return res.status(429).json({
+        message: "Too many wrong codes. Please try again in an hour.",
+      });
+    }
+
     const resetCode = generateCode();
 
     courier.resetPasswordCode = resetCode;
-
-    courier.resetPasswordAttempts = 0;
 
     courier.resetPasswordCodeExpires =
       Date.now() + 10 * 60 * 1000;
