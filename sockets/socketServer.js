@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 
 import corsOrigins from "../config/cors.js";
+import Courier from "../models/Courier.js";
 
 let io = null;
 
@@ -36,12 +37,18 @@ export const initSocket = (server) => {
     },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const decoded = jwt.verify(
         tokenFrom(socket),
         process.env.JWT_SECRET
       );
+
+      const live = await Courier.findOne({ _id: decoded.id, deletedAt: null }).select("tokenVersion").lean();
+
+      if (!live || Number(decoded.tv || 0) !== Number(live.tokenVersion || 0)) {
+        return next(new Error("Not authorized"));
+      }
 
       socket.data.courierId =
         String(decoded.id);

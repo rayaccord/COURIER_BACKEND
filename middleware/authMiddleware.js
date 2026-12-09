@@ -28,9 +28,9 @@ const authMiddleware = async (
       process.env.JWT_SECRET
     );
 
-    const live = await Courier.exists({ _id: decoded.id, deletedAt: null });
+    const live = await Courier.findOne({ _id: decoded.id, deletedAt: null }).select("tokenVersion").lean();
 
-    if (!live) {
+    if (!live || Number(decoded.tv || 0) !== Number(live.tokenVersion || 0)) {
       return res.status(401).json({
         message: "Not authorized",
       });
@@ -38,6 +38,7 @@ const authMiddleware = async (
 
     req.user = {
       id: decoded.id,
+      tokenVersion: Number(live.tokenVersion || 0),
     };
 
     next();

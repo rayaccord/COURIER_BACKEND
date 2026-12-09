@@ -57,7 +57,7 @@ const googleUser = async (accessToken) => {
 
 const signedIn = (courier) => ({
   message: "Login successful",
-  token: generateToken(courier._id),
+  token: generateToken(courier._id, courier.tokenVersion),
   courier: {
     id: courier._id,
     fullName: courier.fullName,

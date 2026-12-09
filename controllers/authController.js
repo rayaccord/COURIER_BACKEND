@@ -268,7 +268,7 @@ export const verifyCourier = async (req, res) => {
     });
 
     const token =
-      generateToken(courier._id);
+      generateToken(courier._id, courier.tokenVersion);
 
     res.status(200).json({
       message:
@@ -349,7 +349,7 @@ await courier.save();
 
 
     /* TOKEN */
-    const token = generateToken(courier._id);
+    const token = generateToken(courier._id, courier.tokenVersion);
 
     res.status(200).json({
       message: "Login successful",
@@ -575,6 +575,7 @@ export const resetPassword = async (req, res) => {
 
     courier.resetPasswordCode = null;
     courier.resetPasswordCodeExpires = null;
+    courier.tokenVersion = Number(courier.tokenVersion || 0) + 1;
 
     await courier.save();
 

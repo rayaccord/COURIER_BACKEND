@@ -190,6 +190,11 @@ referralTotalEarned: {
       default: null,
     },
 
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
     rating: {
       type: Number,
       default: 5,

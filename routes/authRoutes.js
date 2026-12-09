@@ -94,7 +94,7 @@ router.post(
 );
 
 router.post("/refresh", authMiddleware, (req, res) => {
-  res.json({ token: generateToken(req.user.id) });
+  res.json({ token: generateToken(req.user.id, req.user.tokenVersion) });
 });
 
 export default router;

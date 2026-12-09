@@ -38,6 +38,7 @@ export const closeCourier = async (courier) => {
         approval: "rejected",
         password: await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10),
         deletedAt: new Date(),
+        tokenVersion: Date.now(),
       },
     },
     { strict: false }
