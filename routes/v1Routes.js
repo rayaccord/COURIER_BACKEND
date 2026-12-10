@@ -22,7 +22,7 @@ import {
 } from "../controllers/platformController.js";
 import { agreementTemplateInfo, courierAgreementPage, decideAgreement, saveAgreementTemplate } from "../controllers/agreementController.js";
 import { templateUpload } from "../services/agreement.js";
-import { notifyCouriers, saveTerms, termsInfo } from "../controllers/termsController.js";
+import { listDocuments, notifyCouriers, putDocument, saveTerms, termsInfo } from "../controllers/termsController.js";
 import { arrivalPhoto, cashProof } from "../controllers/cashController.js";
 
 const router = express.Router();
@@ -52,6 +52,8 @@ router.get("/agreement/template", agreementTemplateInfo);
 router.put("/agreement/template", templateUpload.single("file"), saveAgreementTemplate);
 router.get("/terms", termsInfo);
 router.put("/terms", saveTerms);
+router.get("/documents", listDocuments);
+router.put("/documents/:kind", putDocument);
 router.get("/couriers/:id/agreement/pages/:page", courierAgreementPage);
 router.post("/couriers/:id/agreement", decideAgreement);
 router.get("/orders/:id/cash-proof", cashProof);

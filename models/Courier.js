@@ -195,6 +195,26 @@ referralTotalEarned: {
       default: 0,
     },
 
+    privacyVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    privacyAcceptedAt: {
+      type: Date,
+      default: null,
+    },
+
+    agreementTextVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    agreementTextAcceptedAt: {
+      type: Date,
+      default: null,
+    },
+
     rating: {
       type: Number,
       default: 5,

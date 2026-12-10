@@ -1,6 +1,6 @@
 import Courier from "../models/Courier.js";
 import Terms from "../models/Terms.js";
-import { currentTerms, termsView } from "../services/terms.js";
+import { currentDocuments, currentTerms, documentOf, documentView, termsView } from "../services/terms.js";
 import { pushAllCouriers } from "../services/courierPush.js";
 
 export const myTerms = async (req, res) => {
@@ -47,30 +47,76 @@ export const termsInfo = async (req, res) => {
   res.json({ text: terms.text || "", version: terms.version || 0, updated_at: terms.updatedAt || null });
 };
 
-export const saveTerms = async (req, res) => {
-  const text = String(req.body?.text || "").trim();
+const saveDocument = async (kind, rawText) => {
+  const doc = documentOf(kind);
+  const text = String(rawText || "").trim();
 
-  if (!text) {
-    return res.status(400).json({ message: "Write the terms and conditions" });
-  }
+  if (!doc) return { status: 404, body: { message: "Unknown document" } };
+  if (!text) return { status: 400, body: { message: `Write the ${doc.title.toLowerCase()}` } };
+  if (text.length > 50000) return { status: 400, body: { message: "The text is too long" } };
 
-  if (text.length > 50000) {
-    return res.status(400).json({ message: "The terms are too long" });
-  }
-
-  const terms = await Terms.findOneAndUpdate(
-    { key: "courier" },
+  const saved = await Terms.findOneAndUpdate(
+    { key: doc.key },
     { $set: { text }, $inc: { version: 1 } },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 
   const notified = await pushAllCouriers(
-    "Courier terms and conditions updated",
-    "Hooks changed the courier terms and conditions. Open the app to read and accept them.",
-    { screen: "terms" }
+    `Courier ${doc.title.toLowerCase()} updated`,
+    `Hooks changed the courier ${doc.title.toLowerCase()}. Open the app to read and accept it.`,
+    { screen: "terms", document: doc.kind }
   );
 
-  res.json({ text: terms.text, version: terms.version, updated_at: terms.updatedAt, notified });
+  return { status: 200, body: { kind: doc.kind, title: doc.title, text: saved.text, version: saved.version, updated_at: saved.updatedAt, notified } };
+};
+
+export const saveTerms = async (req, res) => {
+  const result = await saveDocument("terms", req.body?.text);
+  if (result.status === 400) return res.status(400).json({ message: "Write the terms and conditions" });
+  res.status(result.status).json(result.body);
+};
+
+export const listDocuments = async (req, res) => {
+  res.json((await currentDocuments()).map((doc) => documentView(doc)));
+};
+
+export const putDocument = async (req, res) => {
+  const result = await saveDocument(req.params.kind, req.body?.text);
+  res.status(result.status).json(result.body);
+};
+
+export const myDocuments = async (req, res) => {
+  const courier = await Courier.findById(req.user.id).lean();
+
+  if (!courier) {
+    return res.status(404).json({ message: "Courier not found" });
+  }
+
+  res.json((await currentDocuments()).filter((doc) => doc.text).map((doc) => documentView(doc, courier)));
+};
+
+export const acceptDocument = async (req, res) => {
+  const doc = (await currentDocuments()).find((d) => d.kind === req.params.kind);
+
+  if (!doc || !doc.version) {
+    return res.status(404).json({ message: "Unknown document" });
+  }
+
+  if (Number(req.body?.version) !== doc.version) {
+    return res.status(409).json({ message: `The ${doc.title.toLowerCase()} changed. Please read it again`, version: doc.version });
+  }
+
+  const courier = await Courier.findByIdAndUpdate(
+    req.user.id,
+    { $set: { [doc.field]: doc.version, [doc.at]: new Date() } },
+    { returnDocument: "after" }
+  ).lean();
+
+  if (!courier) {
+    return res.status(404).json({ message: "Courier not found" });
+  }
+
+  res.json(documentView(doc, courier));
 };
 
 export const notifyCouriers = async (req, res) => {
