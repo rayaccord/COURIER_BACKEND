@@ -529,7 +529,9 @@ export const updateOrderStatus =
             });
           }
 
-          if (distance <= allowed) {
+          const codeProves = PICKUP_CHECK.includes(requested) && settings.pickupCodeRequired && Boolean(order.pickupCode) && distance <= settings.pickupPhotoMaxMeters;
+
+          if (distance <= allowed || codeProves) {
             if (ARRIVAL_STEPS.includes(requested)) {
               arrival = { method: "gps", lat: courierPoint.lat, lng: courierPoint.lng, accuracy: reported?.accuracy || 0, distance, at: new Date() };
             }
