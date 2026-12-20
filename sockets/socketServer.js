@@ -106,3 +106,11 @@ export const emitToCourier = (
     payload
   );
 };
+
+export const disconnectCourier = (courierId) => {
+  if (!io || !courierId) {
+    return;
+  }
+
+  io.in(courierRoom(String(courierId))).disconnectSockets(true);
+};

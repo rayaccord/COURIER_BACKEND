@@ -26,7 +26,7 @@ import {
 } from "../services/dispatch.js";
 import { UPLOAD_DIR } from "../middleware/upload.js";
 import { isCoordinate } from "../services/geo.js";
-import { emitToCourier } from "../sockets/socketServer.js";
+import { disconnectCourier, emitToCourier } from "../sockets/socketServer.js";
 import { closeCourier, courierIsBusy } from "../services/closeCourier.js";
 import { askForAgreement } from "../services/agreement.js";
 
@@ -678,6 +678,8 @@ export const setCourierApproval = async (req, res) => {
       throw new DispatchError(404, "Courier not found");
     }
 
+    const signOut = ["paused", "rejected"].includes(approval) && courier.approval !== approval;
+
     courier.approval = approval;
     courier.approvalNote = text(req.body?.note, 300) || "";
     courier.approvalUpdatedAt = new Date();
@@ -690,7 +692,15 @@ export const setCourierApproval = async (req, res) => {
       courier.online = false;
     }
 
+    if (signOut) {
+      courier.tokenVersion = Number(courier.tokenVersion || 0) + 1;
+    }
+
     await courier.save({ validateModifiedOnly: true });
+
+    if (signOut) {
+      disconnectCourier(courier._id);
+    }
 
     const workload = await courierWorkload([courier._id]);
 
