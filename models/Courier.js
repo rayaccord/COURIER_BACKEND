@@ -95,6 +95,22 @@ referralTotalEarned: {
   default: 0,
 },
 
+referredBy: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "Courier",
+  default: null,
+},
+
+referredByCode: {
+  type: String,
+  default: "",
+},
+
+referralCountedAt: {
+  type: Date,
+  default: null,
+},
+
     password: {
       type: String,
       required: true,

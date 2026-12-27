@@ -29,6 +29,7 @@ import { isCoordinate } from "../services/geo.js";
 import { disconnectCourier, emitToCourier } from "../sockets/socketServer.js";
 import { closeCourier, courierIsBusy } from "../services/closeCourier.js";
 import { askForAgreement } from "../services/agreement.js";
+import { referralView } from "../services/referrals.js";
 
 const SOURCE_TYPES = ["restaurant", "pharmacy", "store", "other"];
 
@@ -618,21 +619,24 @@ export const listCouriers = async (req, res) => {
     }
 
     const couriers = await Courier.find(filter)
-      .select("fullName phone email vehicle vehicleRegistration rating online location createdAt approval approvalNote city agreementStatus agreementFiles agreementSubmittedAt agreementReviewedAt agreementNote")
+      .select("fullName phone email vehicle vehicleRegistration rating online location createdAt approval approvalNote city agreementStatus agreementFiles agreementSubmittedAt agreementReviewedAt agreementNote referralCode referredBy pendingReferrals successfulReferrals")
       .sort({ online: -1, fullName: 1 })
-      .limit(500);
+      .limit(5000);
 
     const workload = await courierWorkload(
       couriers.map((courier) => courier._id)
     );
 
-    let rows = couriers.map((courier) =>
-      describeCourier({
+    const referrals = await referralView(couriers);
+
+    let rows = couriers.map((courier) => ({
+      ...describeCourier({
         courier,
         work: workload.get(String(courier._id)),
         platformId: req.platform._id,
-      })
-    );
+      }),
+      ...referrals.get(String(courier._id)),
+    }));
 
     const counts = {
       total: rows.length,

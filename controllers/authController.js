@@ -22,6 +22,7 @@ const burnResetCode = async (courier) => {
     );
   }
 };
+import { cleanReferralCode, saveInviter } from "../services/referrals.js";
 import sendEmail from "../utils/sendEmail.js";
 import generateToken from "../utils/generateToken.js";
 
@@ -114,6 +115,7 @@ await PendingCourier.create({
   governmentIdBack,
   vehiclePhoto,
   password: hashedPassword,
+  referralCode: cleanReferralCode(req.body.referralCode),
   verificationCode,
   verificationCodeExpires:
     Date.now() + 10 * 60 * 1000,
@@ -262,6 +264,8 @@ export const verifyCourier = async (req, res) => {
 
   isVerified: true,
 });
+
+    await saveInviter(courier, pendingCourier.referralCode);
 
     await PendingCourier.deleteOne({
       _id: pendingCourier._id,

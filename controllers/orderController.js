@@ -10,6 +10,7 @@ import { ARRIVAL_KIND, ARRIVAL_STEPS, arrivalNote, isManual, reportedPoint } fro
 import { saveCourierLocation } from "../services/courierLocation.js";
 import { TERMS_MESSAGE, termsDone } from "../services/terms.js";
 import { weekEarnings } from "../services/earnings.js";
+import { countFirstDelivery } from "../services/referrals.js";
 import {
   ACTIVE_STATUSES,
   BEFORE_PICKUP,
@@ -624,6 +625,7 @@ export const updateOrderStatus =
 
       if (requested === "delivered") {
         await creditCourier(updated);
+        await countFirstDelivery(courier._id);
       }
 
       res.status(200).json({

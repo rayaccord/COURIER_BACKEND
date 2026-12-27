@@ -2,6 +2,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import Courier from "../models/Courier.js";
 import generateToken from "../utils/generateToken.js";
+import { saveInviter } from "../services/referrals.js";
 
 const REQUIRED = [
   "fullName",
@@ -148,6 +149,8 @@ export const googleComplete = async (req, res) => {
       password,
       isVerified: true,
     });
+
+    await saveInviter(courier, req.body?.referralCode);
 
     return res.status(201).json(signedIn(courier));
   } catch (error) {

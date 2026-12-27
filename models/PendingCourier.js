@@ -36,6 +36,11 @@ const pendingCourierSchema =
   default: "",
 },
 
+referralCode: {
+  type: String,
+  default: "",
+},
+
 vehicleRegistration: {
   type: String,
   default: "",
