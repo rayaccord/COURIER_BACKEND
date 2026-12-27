@@ -24,6 +24,7 @@ import { agreementTemplateInfo, courierAgreementPage, decideAgreement, saveAgree
 import { templateUpload } from "../services/agreement.js";
 import { listDocuments, notifyCouriers, putDocument, saveTerms, termsInfo } from "../controllers/termsController.js";
 import { arrivalPhoto, cashProof } from "../controllers/cashController.js";
+import { listCourierEmails } from "../controllers/courierEmailController.js";
 
 const router = express.Router();
 
@@ -60,5 +61,6 @@ router.get("/orders/:id/cash-proof", cashProof);
 router.get("/orders/:id/arrival-photo/:kind", arrivalPhoto);
 router.get("/withdrawals", listWithdrawals);
 router.post("/withdrawals/:id/status", setWithdrawalStatus);
+router.get("/emails", listCourierEmails);
 
 export default router;
