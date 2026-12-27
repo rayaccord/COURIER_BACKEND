@@ -30,6 +30,7 @@ import { disconnectCourier, emitToCourier } from "../sockets/socketServer.js";
 import { closeCourier, courierIsBusy } from "../services/closeCourier.js";
 import { askForAgreement } from "../services/agreement.js";
 import { referralView } from "../services/referrals.js";
+import { emailApproval } from "../services/courierEmails.js";
 
 const SOURCE_TYPES = ["restaurant", "pharmacy", "store", "other"];
 
@@ -684,6 +685,8 @@ export const setCourierApproval = async (req, res) => {
 
     const signOut = ["paused", "rejected"].includes(approval) && courier.approval !== approval;
 
+    const before = { approval: courier.approval, at: courier.approvalUpdatedAt };
+
     courier.approval = approval;
     courier.approvalNote = text(req.body?.note, 300) || "";
     courier.approvalUpdatedAt = new Date();
@@ -701,6 +704,8 @@ export const setCourierApproval = async (req, res) => {
     }
 
     await courier.save({ validateModifiedOnly: true });
+
+    emailApproval(courier, before);
 
     if (signOut) {
       disconnectCourier(courier._id);

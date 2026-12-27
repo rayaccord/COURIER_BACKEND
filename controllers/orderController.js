@@ -11,6 +11,7 @@ import { saveCourierLocation } from "../services/courierLocation.js";
 import { TERMS_MESSAGE, termsDone } from "../services/terms.js";
 import { weekEarnings } from "../services/earnings.js";
 import { countFirstDelivery } from "../services/referrals.js";
+import { emailDelivered } from "../services/courierEmails.js";
 import {
   ACTIVE_STATUSES,
   BEFORE_PICKUP,
@@ -626,6 +627,7 @@ export const updateOrderStatus =
       if (requested === "delivered") {
         await creditCourier(updated);
         await countFirstDelivery(courier._id);
+        emailDelivered(updated);
       }
 
       res.status(200).json({

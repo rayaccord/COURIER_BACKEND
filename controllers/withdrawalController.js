@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Courier from "../models/Courier.js";
 import Transaction from "../models/Transaction.js";
 import Withdrawal from "../models/Withdrawal.js";
+import { emailPayout } from "../services/courierEmails.js";
 
 const STATUSES = ["pending", "processing", "successful", "failed", "rejected"];
 
@@ -97,6 +98,8 @@ export const setWithdrawalStatus = async (req, res) => {
       );
       await Transaction.updateOne({ withdrawalId: withdrawal._id }, { $set: { status: "reversed" } });
     }
+
+    emailPayout(withdrawal);
 
     const full = await Withdrawal.findById(withdrawal._id).populate("courier", "fullName phone email");
 

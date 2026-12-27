@@ -17,6 +17,7 @@ import {
   pointOf,
 } from "./geo.js";
 import { arrivalsView } from "./arrival.js";
+import { emailOffer } from "./courierEmails.js";
 
 export const ACTIVE_STATUSES = [
   "accepted",
@@ -595,6 +596,8 @@ export const assignCourier = async ({
   });
 
   await notifyOffer(offered, courier, expiresAt, assignment);
+
+  emailOffer(offered, courier, assignment);
 
   return { order: offered, assignment, courier };
 };

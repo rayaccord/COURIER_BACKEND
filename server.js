@@ -9,6 +9,7 @@ const { initSocket } = await import("./sockets/socketServer.js");
 const { runStartup } = await import("./services/startup.js");
 const { startOutboxWorker } = await import("./services/deliveryEvents.js");
 const { startDispatchWorker } = await import("./services/dispatch.js");
+const { startCourierEmailWorker } = await import("./services/courierEmails.js");
 
 await import("./config/firebaseAdmin.js");
 
@@ -23,6 +24,8 @@ initSocket(server);
 startOutboxWorker();
 
 startDispatchWorker();
+
+startCourierEmailWorker();
 
 const PORT =
   process.env.PORT || 5000;
