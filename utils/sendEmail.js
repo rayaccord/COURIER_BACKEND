@@ -5,10 +5,20 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+const SENDER = "Hooks Food <noreply@getcoredispatch.cloud>";
+
+export const sendCourierEmail = async (mail, idempotencyKey) => {
+  const { error } = await resend.emails.send({ from: SENDER, ...mail }, { idempotencyKey });
+
+  if (error) {
+    throw Object.assign(new Error(error.message), { code: error.name });
+  }
+};
+
 const sendEmail = async (to, subject, html) => {
   try {
     const { error } = await resend.emails.send({
-      from: "Hooks Food <noreply@getcoredispatch.cloud>",
+      from: SENDER,
       to,
       subject,
       html,

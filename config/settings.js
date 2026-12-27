@@ -10,6 +10,15 @@ const number = (
     : fallback;
 };
 
+const waits = (name, fallback) => {
+  const list = (process.env[name] || fallback)
+    .split(",")
+    .map(Number)
+    .filter((value) => Number.isFinite(value) && value > 0);
+
+  return list.map((seconds) => seconds * 1000);
+};
+
 const settings = {
   assignmentTimeoutSeconds:
     number("ASSIGNMENT_TIMEOUT_SECONDS", 60),
@@ -58,6 +67,21 @@ const settings = {
 
   pickupPhotoMaxMeters:
     number("PICKUP_PHOTO_MAX_METERS", 500),
+
+  courierEmails:
+    process.env.COURIER_EMAILS === "on",
+
+  courierEmailOffersPerHour:
+    number("COURIER_EMAIL_OFFERS_PER_HOUR", 4),
+
+  courierEmailOfferWaitMs:
+    number("COURIER_EMAIL_OFFER_WAIT_SECONDS", 20) * 1000,
+
+  courierEmailRetryMs:
+    waits("COURIER_EMAIL_RETRY_SECONDS", "60,300,1800,7200,21600"),
+
+  courierEmailGapMs:
+    number("COURIER_EMAIL_GAP_SECONDS", 1) * 1000,
 };
 
 export default settings;
